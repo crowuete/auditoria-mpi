@@ -1,3 +1,20 @@
+/*
+ * teste_mpi.c
+ * Testes automatizados da busca com MPI e comparação com a versão sequencial.
+ *
+ * Trabalho de Programação Paralela - UEM / DIN
+ * Grupo: Caetano Vendrame Mantovani (RA 135846)
+ *        Lucas de Oliveira Fratus     (RA 134698)
+ *        Victor Gabriel Leite da Costa (RA 133070)
+ *
+ * Execução (o número de processos vem do mpirun):
+ *   mpirun --oversubscribe -np 4 ./bin/teste_mpi
+ *
+ * Todos os processos executam os mesmos cenários, na mesma ordem, porque a
+ * busca é coletiva. Só o processo 0 compara os resultados e imprime.
+ * Este arquivo é compilado com CANDIDATAS_POR_RODADA pequeno, para que mesmo
+ * os espaços pequenos exijam várias rodadas e a parada antecipada seja testada.
+ */
 #include <inttypes.h>
 #include <mpi.h>
 #include <stdio.h>
@@ -9,17 +26,23 @@
 #include "../src/espaco_busca.h"
 #include "../src/sha256.h"
 
-static unsigned int testes_feitos = 0;
-static unsigned int testes_falhos = 0;
+static unsigned int testes_feitos = 0;  /* número de cenários executados (contado no processo 0) */
+static unsigned int testes_falhos = 0;  /* número de resultados divergentes (contado no processo 0) */
 
+/*
+ * Executa a mesma entrada nas duas implementações e confere o resultado.
+ * Para senha ausente, verifica que todas as candidatas foram testadas uma vez.
+ * Para senha presente, compara a primeira candidata encontrada (senha e índice).
+ * Chamada por todos os processos; só o processo 0 faz a comparação.
+ */
 static void testar_cenario(int identificador_processo, int total_processos,
                            const char *alfabeto_texto, int comprimento,
                            const char *senha_alvo)
 {
-    ConfiguracaoBusca configuracao;
-    ResultadoBusca sequencial;
-    ResultadoBusca paralelo;
-    int correto;
+    ConfiguracaoBusca configuracao;  /* dados da busca, replicados em todos os processos */
+    ResultadoBusca sequencial;       /* resultado de referência (só no processo 0) */
+    ResultadoBusca paralelo;         /* resultado obtido pelos processos (só no processo 0) */
+    int correto;                     /* indicador da consistência */
 
     memset(&configuracao, 0, sizeof(configuracao));
     memset(&paralelo, 0, sizeof(paralelo));
@@ -65,15 +88,20 @@ static void testar_cenario(int identificador_processo, int total_processos,
     }
 }
 
+/*
+ * Testa o cálculo das faixas: devem ser contíguas, disjuntas, cobrir
+ * [0, tamanho) e diferir em no máximo uma candidata. Só o processo 0 chama,
+ * pois não envolve mensagens.
+ */
 static void testar_faixas(int total_processos)
 {
-    const uint64_t tamanhos[] = {1, 2, 7, 14, 100, 456976};
-    size_t indice_tamanho;
-    int processo;
-    uint64_t esperado;
-    uint64_t inicio, fim;
-    uint64_t menor, maior;
-    int correto;
+    const uint64_t tamanhos[] = {1, 2, 7, 14, 100, 456976}; /* tamanhos de espaço testados */
+    size_t indice_tamanho;       /* percorre 'tamanhos' */
+    int processo;                /* percorre os processos */
+    uint64_t esperado;           /* início que a próxima faixa deve ter */
+    uint64_t inicio, fim;        /* faixa do processo atual */
+    uint64_t menor, maior;       /* menor e maior tamanho de faixa vistos */
+    int correto;                 /* 1 enquanto todas as faixas estiverem corretas */
 
     for (indice_tamanho = 0; indice_tamanho < sizeof(tamanhos) / sizeof(tamanhos[0]); indice_tamanho++) {
         esperado = 0;
@@ -97,11 +125,15 @@ static void testar_faixas(int total_processos)
     }
 }
 
+/*
+ * Reexecuta casos conhecidos, inclusive mais processos que candidatas
+ * (faixas vazias) e restos na divisão do espaço.
+ */
 int main(int argc, char *argv[])
 {
-    int identificador_processo;
-    int total_processos;
-    int repeticao;
+    int identificador_processo;  /* rank deste processo */
+    int total_processos;         /* quantidade de processos criados pelo mpirun */
+    int repeticao;               /* repetições para detectar problemas de ordem das mensagens */
 
     MPI_Init(&argc, &argv);
     MPI_Comm_rank(MPI_COMM_WORLD, &identificador_processo);
@@ -111,15 +143,15 @@ int main(int argc, char *argv[])
         testar_faixas(total_processos);
     }
 
-    testar_cenario(identificador_processo, total_processos, "ab", 1, "a");
-    testar_cenario(identificador_processo, total_processos, "ab", 1, "b");
-    testar_cenario(identificador_processo, total_processos, "ab", 1, "X");
-    testar_cenario(identificador_processo, total_processos, "abc", 3, "baa");
-    testar_cenario(identificador_processo, total_processos, "abc", 3, "bca");
-    testar_cenario(identificador_processo, total_processos, "abc", 3, "ccc");
-    testar_cenario(identificador_processo, total_processos, "abc", 3, "XXX");
-    testar_cenario(identificador_processo, total_processos, "abcd", 5, "abacd");
-    testar_cenario(identificador_processo, total_processos, "abcd", 5, "dddda");
+    testar_cenario(identificador_processo, total_processos, "ab", 1, "a");       /* primeira candidata */
+    testar_cenario(identificador_processo, total_processos, "ab", 1, "b");       /* última candidata */
+    testar_cenario(identificador_processo, total_processos, "ab", 1, "X");       /* todas as candidatas */
+    testar_cenario(identificador_processo, total_processos, "abc", 3, "baa");    /* início de uma faixa */
+    testar_cenario(identificador_processo, total_processos, "abc", 3, "bca");    /* candidata intermediária */
+    testar_cenario(identificador_processo, total_processos, "abc", 3, "ccc");    /* última candidata */
+    testar_cenario(identificador_processo, total_processos, "abc", 3, "XXX");    /* busca exaustiva */
+    testar_cenario(identificador_processo, total_processos, "abcd", 5, "abacd"); /* várias faixas */
+    testar_cenario(identificador_processo, total_processos, "abcd", 5, "dddda"); /* fora do alfabeto */
     for (repeticao = 0; repeticao < 20; repeticao++) {
         testar_cenario(identificador_processo, total_processos, "abcdef", 4, "feed");
         testar_cenario(identificador_processo, total_processos, "abcdef", 4, "ffff");
