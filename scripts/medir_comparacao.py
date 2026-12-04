@@ -1,9 +1,7 @@
-#!/usr/bin/env python3
-# Trabalho de Programação Paralela - UEM / DIN
-# Grupo: Caetano Vendrame Mantovani (RA 135846)
+#        Caetano Vendrame Mantovani (RA 135846)
 #        Lucas de Oliveira Fratus (RA 134698)
 #        Victor Gabriel Leite da Costa (RA 133070)
-"""Compara sequencial, pthreads e MPI na mesma maquina, na mesma sessao.
+"""Compara sequencial, pthreads e MPI. É necessário ter os arquivos da versão com pthreads para executar este script.
 
 Parte 1 (busca exaustiva): usuario 'auditoria', quatro tamanhos de problema,
   sequencial e 1, 2, 4, 8 threads/processos. Gera --saida (CSV).
