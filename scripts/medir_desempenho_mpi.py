@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
+# Trabalho de Programação Paralela - UEM / DIN
+# Grupo: Caetano Vendrame Mantovani (RA 135846)
+#        Lucas de Oliveira Fratus (RA 134698)
+#        Victor Gabriel Leite da Costa (RA 133070)
 """Medicoes sequencial x MPI: um CSV por execucao; entradas sinteticas.
 
-O número de processos é configurado por mpirun (-np).
+Mesmas configuracoes do script das threads. O numero de threads passa a ser
+o numero de processos do mpirun (-np).
 """
 import argparse
 import csv
@@ -17,6 +22,7 @@ CONFIGS = [
     ("alnum", 4),
 ]
 
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--repeticoes', type=int, default=3)
@@ -27,6 +33,7 @@ def main():
 
     for nome, n in CONFIGS:
         for repeticao in range(1, args.repeticoes + 1):
+            # Rotacao para distribuir efeitos de ordem entre as configuracoes.
             processos = [1, 2, 4, 8]
             processos = processos[(repeticao-1) % len(processos):] + processos[:(repeticao-1) % len(processos)]
             for qtd_processos in [0] + processos:
@@ -62,6 +69,7 @@ def main():
                     and r['comprimento'] == n and int(r['processos']) == processos]
             print(f'{nome:7} n={n} processos={processos} mediana={statistics.median(vals):.6f}')
     print('Arquivo:', resultado)
+
 
 if __name__ == '__main__':
     main()
