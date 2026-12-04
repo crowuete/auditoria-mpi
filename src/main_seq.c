@@ -1,3 +1,9 @@
+/*  
+    Caetano Vendrame Mantovani (RA 135846)
+    Lucas de Oliveira Fratus (RA 134698)
+    Victor Gabriel Leite da Costa (RA 133070)
+*/
+
 #define _POSIX_C_SOURCE 200809L
 #include <inttypes.h>
 #include <stdio.h>
